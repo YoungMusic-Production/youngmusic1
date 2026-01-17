@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOUNG MUSIC | 智能需求工作站</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root { --primary: #a855f7; --bg: #050505; }
+        body { background-color: var(--bg); color: #e5e5e5; font-family: -apple-system, sans-serif; height: 100vh; overflow: hidden; }
+        .bubble { max-width: 85%; padding: 14px 18px; border-radius: 20px; font-size: 14px; line-height: 1.6; margin-bottom: 12px; animation: slideUp 0.3s ease-out; }
+        .bubble-ai { background: #1a1a1c; color: #d4d4d8; border-bottom-left-radius: 4px; border: 1px solid #333; }
+        .bubble-user { background: var(--primary); color: white; border-bottom-right-radius: 4px; align-self: flex-end; }
+        .opt-btn { background: #18181b; border: 1px solid #27272a; padding: 10px 14px; border-radius: 10px; font-size: 13px; cursor: pointer; transition: all 0.2s; color: #a1a1aa; text-align: left; }
+        .opt-btn:hover { background: var(--primary); border-color: white; color: white; transform: translateY(-2px); }
+        .tag-special { background: #3b82f6; color: white; font-size: 9px; padding: 1px 4px; border-radius: 4px; font-weight: bold; margin-bottom: 4px; display: inline-block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #modal-overlay { background: rgba(0,0,0,0.97); backdrop-filter: blur(20px); }
+        .ticket-bg { background: #000; border: 1px solid #333; box-shadow: 0 0 60px rgba(168,85,247,0.4); position: relative; }
+    </style>
+</head>
+<body class="flex justify-center items-center p-4">
+
+    <div class="w-full max-w-5xl h-[95vh] flex gap-6">
+        <div class="flex-1 flex flex-col bg-neutral-900 rounded-3xl border border-white/10 overflow-hidden shadow-2xl">
+            <div class="p-5 border-b border-white/5 flex items-center justify-between bg-black/20">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-600 flex items-center justify-center font-black italic shadow-lg text-white">YM</div>
+                    <div><h2 class="font-bold text-sm tracking-tighter italic text-white">YOUNG MUSIC</h2><p class="text-[9px] text-purple-400 font-mono italic">V11.0 CUSTOM EDITION</p></div>
+                </div>
+            </div>
+            <div id="chat-box" class="flex-1 overflow-y-auto p-6 flex flex-col space-y-4 scroll-smooth"></div>
+            <div id="options-area" class="px-6 py-4 grid grid-cols-1 md:grid-cols-2 gap-2 bg-black/40 border-t border-white/5 min-h-[120px]"></div>
+            <div class="p-5 bg-black/20">
+                <form onsubmit="handleSend(event)" class="flex gap-2">
+                    <input id="user-input" type="text" placeholder="在这里输入你的具体需求..." autocomplete="off" class="flex-1 bg-white/5 border border-white/10 rounded-xl px-5 py-4 text-sm focus:outline-none focus:border-purple-500 text-white">
+                    <button type="submit" class="bg-purple-600 text-white font-bold px-8 rounded-xl transition-all hover:bg-purple-500">发送</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-overlay" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+        <div class="flex flex-col items-center gap-6">
+            <div id="final-sheet" class="ticket-bg w-[400px] p-10 text-white rounded-sm">
+                <div class="flex justify-between border-b border-white/20 pb-6 mb-8 uppercase italic font-black text-2xl tracking-tighter">YOUNG MUSIC <span class="text-purple-600 text-xs mt-2 opacity-50">#<span id="sheet-id"></span></span></div>
+                <div class="space-y-6 text-sm">
+                    <div><p class="text-[9px] text-gray-500 uppercase tracking-widest mb-1">风格定位 / STYLE</p><p id="s-vibe" class="font-bold text-white"></p></div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div><p class="text-[9px] text-gray-500 mb-1">制作时长</p><p id="s-duration" class="font-bold"></p></div>
+                        <div><p class="text-[9px] text-gray-500 mb-1">版权方案</p><p id="s-copyright" class="font-bold text-blue-400"></p></div>
+                    </div>
+                    <div><p class="text-[9px] text-gray-500 mb-1">配置与音色要求</p><p id="s-inst" class="italic text-gray-300"></p></div>
+                    <div class="p-4 bg-purple-900/10 border-l-4 border-purple-600"><p class="text-[9px] text-purple-400 mb-1">预算档位 / BUDGET</p><p id="s-budget" class="text-base font-black"></p></div>
+                </div>
+                <div class="mt-12 text-[8px] opacity-20 text-center italic tracking-widest">OFFICIAL PRODUCTION ORDER</div>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="location.reload()" class="px-6 py-3 border border-white/10 rounded-full text-xs text-gray-500">重写</button>
+                <button onclick="download()" class="px-10 py-3 bg-purple-600 rounded-full text-xs font-bold text-white shadow-xl">保存高清需求单</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let step = 0;
+        const config = { vibe: "", duration: "", inst: "", budget: "", copyright: "" };
+        const box = document.getElementById('chat-box');
+        const optArea = document.getElementById('options-area');
+        const input = document.getElementById('user-input');
+
+        const scenarios = [
+            { q: "Yo！想要搞首什么样感觉的音乐？", opts: ["🌃 城市律动 (Pop/R&B)", "🔥 能量炸裂 (Rock/Trap)", "🕯 深夜疗愈 (Ballad)", "🏮 东方新韵 (国风)", "⌨️ 其他风格 (请在下方输入)"] },
+            { q: "时长规格？", opts: ["30s (广告/短视频)", "2min (短版/Demo)", "3:30 (标准版)", "⌨️ 其他时长 (请在下方输入)"] },
+            { q: "音色偏好（涉及实录费）：", opts: ["🎹 精品 MIDI 音色", "🎸 真实乐器实录 (另计费)", "🎻 宏大管弦乐 (另计费)", "⌨️ 特殊乐器需求 (请在下方输入)"] },
+            { q: "版权归属：", opts: ["版权完全买断 (100%权利)", "非买断 (授权模式/更便宜)", "⌨️ 另行协议商谈"] },
+            { q: "预算档位：", opts: ["¥500 (AI 辅助)", "¥3000 (原创版)", "¥10000+ (大师定制)", "⌨️ 另行少量商议"] }
+        ];
+
+        window.onload = () => { document.getElementById('sheet-id').innerText = Math.floor(Math.random()*90000 + 10000); askQuestion(); };
+
+        function askQuestion() {
+            if(step < scenarios.length) {
+                const cur = scenarios[step]; aiSay(cur.q); renderOpts(cur.opts);
+            } else {
+                aiSay("Perfect！正在生成你的深度定制需求单..."); setTimeout(showSheet, 1200);
+            }
+        }
+
+        function renderOpts(opts) {
+            optArea.innerHTML = "";
+            opts.forEach(o => {
+                const btn = document.createElement('button'); btn.className = "opt-btn"; btn.innerHTML = o;
+                btn.onclick = () => { if(o.includes("其他") || o.includes("另行") || o.includes("特殊")) { aiSay("请在下方输入框直接输入您的具体要求："); input.focus(); } else { addBubble(o, 'user'); handleLogic(o); } };
+                optArea.appendChild(btn);
+            });
+        }
+
+        function handleSend(e) {
+            e.preventDefault(); const val = input.value.trim(); if(!val) return;
+            addBubble(val, 'user'); handleLogic(val); input.value = "";
+        }
+
+        function handleLogic(val) {
+            const clean = val.replace(/<[^>]+>/g, '').split('\n')[0].trim();
+            if(step === 0) config.vibe = clean; else if(step === 1) config.duration = clean; else if(step === 2) config.inst = clean; else if(step === 3) config.copyright = clean; else if(step === 4) config.budget
